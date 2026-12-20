@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git Profiles</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>Git Profiles</h1>
+  <p id="effective" class="muted"></p>
+  <button id="btn-quit" class="danger small">Detener servidor</button>
+</header>
+<main>
+  <section>
+    <div class="row"><h2>Perfiles</h2><button id="btn-new" class="primary">+ Nuevo perfil</button></div>
+    <div id="profiles" class="cards"></div>
+  </section>
+  <section>
+    <h2>Carpetas</h2>
+    <p class="muted">Los repositorios dentro de la carpeta usarán el perfil elegido en lugar del global. Si hay carpetas anidadas, gana la más específica.</p>
+    <table id="rules"><thead><tr><th>Carpeta</th><th>Perfil</th><th></th></tr></thead><tbody></tbody></table>
+    <form id="rule-form" class="row">
+      <input id="rule-path" placeholder="/Users/tu/Projects/trabajo" required>
+      <button type="button" id="btn-browse">Examinar…</button>
+      <select id="rule-profile" required></select>
+      <button class="primary">Asignar</button>
+    </form>
+  </section>
+</main>
+
+<dialog id="dlg-profile">
+  <form id="profile-form" method="dialog">
+    <h3 id="profile-title">Nuevo perfil</h3>
+    <label>Nombre del perfil <input name="name" placeholder="Trabajo" required></label>
+    <div class="grid2">
+      <label>user.name <input name="gitName" placeholder="Ana Pérez" required></label>
+      <label>user.email <input name="gitEmail" type="email" placeholder="ana@empresa.com" required></label>
+    </div>
+    <div class="grid2">
+      <label>Usuario de GitHub <input name="username" placeholder="ana-empresa"></label>
+      <label>Host <input name="host" value="github.com"></label>
+    </div>
+    <label>Token (PAT) <input name="token" type="password" autocomplete="off" placeholder="ghp_… (se guarda en el Llavero)"></label>
+    <p class="muted small" id="token-hint">Se usa para push/pull por HTTPS. Necesita permiso <code>repo</code>.</p>
+    <label>Llave SSH (opcional) <input name="sshKey" placeholder="~/.ssh/id_ed25519_trabajo"></label>
+    <p id="profile-error" class="error"></p>
+    <div class="row end">
+      <button type="button" id="profile-cancel">Cancelar</button>
+      <button class="primary">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-browse">
+  <h3>Elegir carpeta</h3>
+  <p id="browse-path" class="mono"></p>
+  <ul id="browse-list"></ul>
+  <div class="row end">
+    <button id="browse-cancel">Cancelar</button>
+    <button id="browse-ok" class="primary">Usar esta carpeta</button>
+  </div>
+</dialog>
+<div id="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

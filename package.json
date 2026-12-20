@@ -1,0 +1,13 @@
+{
+  "name": "git-profiles",
+  "version": "0.1.0",
+  "description": "Administra varias sesiones de Git/GitHub (trabajo, personal...) desde una interfaz web local y asígnalas globalmente o por carpeta.",
+  "bin": { "gitprofiles": "bin/gitprofiles.js" },
+  "scripts": {
+    "start": "node bin/gitprofiles.js serve",
+    "test": "node --test test/"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT",
+  "private": true
+}
