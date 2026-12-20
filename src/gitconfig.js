@@ -16,15 +16,19 @@ const shq = (v) => `'${String(v).replace(/'/g, `'\\''`)}'`;
 
 function profileFile(id) { return path.join(PROFILES_DIR, `${id}.gitconfig`); }
 
+// Valores "crudos" (sin comillas de gitconfig), reutilizados por `git clone -c ...`
+const helperValue = (p) => `!${shq(process.execPath)} ${shq(BIN)} credential ${p.id}`;
+const sshCommandValue = (p) => `ssh -i ${shq(p.sshKey)} -o IdentitiesOnly=yes`;
+
 function renderProfile(p) {
   const lines = ['# Generado por gitprofiles. No editar a mano.', '[user]',
     `\tname = ${gcValue(p.gitName)}`, `\temail = ${gcValue(p.gitEmail)}`];
   if (p.hasToken) {
     // La línea vacía reinicia los helpers heredados (p. ej. osxkeychain) para que no pisen este perfil.
     lines.push('[credential]', '\thelper =',
-      `\thelper = ${gcValue(`!${shq(process.execPath)} ${shq(BIN)} credential ${p.id}`)}`);
+      `\thelper = ${gcValue(helperValue(p))}`);
   }
-  if (p.sshKey) lines.push('[core]', `\tsshCommand = ${gcValue(`ssh -i ${shq(p.sshKey)} -o IdentitiesOnly=yes`)}`);
+  if (p.sshKey) lines.push('[core]', `\tsshCommand = ${gcValue(sshCommandValue(p))}`);
   return lines.join('\n') + '\n';
 }
 
@@ -72,4 +76,4 @@ function apply(state) {
   if (next !== current) fs.writeFileSync(GITCONFIG, next);
 }
 
-module.exports = { apply, renderProfile, renderBlock, stripBlock, START, END };
+module.exports = { helperValue, sshCommandValue, apply, renderProfile, renderBlock, stripBlock, START, END };

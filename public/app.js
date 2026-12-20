@@ -1,6 +1,6 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
-let state = null, editingId = null, browsePath = null;
+let state = null, editingId = null, browsePath = null, browseTarget = '#rule-path', sshProfile = null;
 
 async function api(method, url, body) {
   const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -32,6 +32,7 @@ function renderProfiles() {
     const actions = el('div', { className: 'actions' },
       el('button', { textContent: isGlobal ? 'Quitar global' : 'Usar como global', onclick: guard(async () => {
         await api('POST', '/api/global', { profileId: isGlobal ? null : p.id }); toast(isGlobal ? 'Global desactivado' : `${p.name} es ahora global`); refresh(); }) }),
+      el('button', { textContent: 'Llave SSH', onclick: guard(() => openSsh(p)) }),
       el('button', { textContent: 'Editar', onclick: () => openProfile(p) }),
       p.hasToken ? el('button', { textContent: 'Probar token', onclick: guard(async () => {
         const r = await api('POST', `/api/profiles/${p.id}/test`, {});
@@ -40,12 +41,13 @@ function renderProfiles() {
         if (!confirm(`¿Eliminar el perfil "${p.name}" y sus carpetas asignadas?`)) return;
         await api('DELETE', `/api/profiles/${p.id}`); refresh(); }) }));
     box.append(el('div', { className: 'card' + (isGlobal ? ' global' : '') },
-      el('h4', {}, p.name, isGlobal ? el('span', { className: 'badge', textContent: 'global' }) : ''),
+      el('h4', {}, p.name, isGlobal ? el('span', { className: 'badge', textContent: 'global' }) : '',
+        p.sshKey ? el('span', { className: 'badge ok', textContent: 'SSH', title: `Llave SSH configurada: ${p.sshKey}` }) : ''),
       el('div', { className: 'muted small', textContent: `${p.gitName} <${p.gitEmail}>` }),
-      el('div', { className: 'muted small', textContent: [p.username && `@${p.username}`, p.host, p.hasToken && 'token ✓', p.sshKey && 'SSH ✓'].filter(Boolean).join(' · ') }),
+      el('div', { className: 'muted small', textContent: [p.username && `@${p.username}`, p.host, p.hasToken && 'token ✓'].filter(Boolean).join(' · ') }),
       actions));
   }
-  const sel = $('#rule-profile'); sel.replaceChildren(...state.profiles.map((p) => el('option', { value: p.id, textContent: p.name })));
+  for (const id of ['#rule-profile', '#clone-profile']) $(id).replaceChildren(...state.profiles.map((p) => el('option', { value: p.id, textContent: p.name })));
 }
 
 function renderRules() {
@@ -92,9 +94,44 @@ async function loadBrowse(p) {
   items.push(...d.dirs.map((n) => ({ n, p: d.path.replace(/\/$/, '') + '/' + n })));
   $('#browse-list').replaceChildren(...items.map((i) => el('li', { textContent: i.n === '..' ? '⬆ ..' : '📁 ' + i.n, onclick: guard(() => loadBrowse(i.p)) })));
 }
-$('#btn-browse').onclick = guard(async () => { await loadBrowse($('#rule-path').value || state.home); $('#dlg-browse').showModal(); });
+const openBrowse = (target) => guard(async () => { browseTarget = target; await loadBrowse($(target).value || state.home); $('#dlg-browse').showModal(); });
+$('#btn-browse').onclick = openBrowse('#rule-path');
+$('#clone-browse').onclick = openBrowse('#clone-dir');
 $('#browse-cancel').onclick = () => $('#dlg-browse').close();
-$('#browse-ok').onclick = () => { $('#rule-path').value = browsePath; $('#dlg-browse').close(); };
+$('#browse-ok').onclick = () => { $(browseTarget).value = browsePath; $('#dlg-browse').close(); };
+
+function sshMsg(text, ok) { const m = $('#ssh-msg'); m.textContent = text; m.className = 'small ' + (ok ? 'ok' : 'error'); }
+async function openSsh(p) {
+  sshProfile = p; sshMsg('', true);
+  $('#ssh-title').textContent = `Llave SSH de "${p.name}"`;
+  const d = await api('GET', `/api/profiles/${p.id}/ssh`);
+  showSsh(d);
+  $('#dlg-ssh').showModal();
+}
+function showSsh(d) {
+  $('#ssh-info').textContent = d.sshKey ? `Archivo: ${d.sshKey}` : 'Este perfil aún no tiene llave SSH. Genera una y súbela a su cuenta de GitHub.';
+  $('#ssh-pub').value = d.publicKey || '';
+  for (const id of ['#ssh-copy', '#ssh-upload', '#ssh-test']) $(id).disabled = !d.sshKey;
+  $('#ssh-generate').textContent = d.sshKey ? 'Regenerar (reutiliza la existente)' : 'Generar llave';
+}
+const sshAct = (name, fn) => { $(name).onclick = async () => { try { await fn(); } catch (e) { sshMsg(e.message, false); } }; };
+sshAct('#ssh-generate', async () => { showSsh(await api('POST', `/api/profiles/${sshProfile.id}/ssh/generate`, {})); sshMsg('Llave lista. Ahora súbela a GitHub.', true); refresh(); });
+sshAct('#ssh-copy', async () => { await navigator.clipboard.writeText($('#ssh-pub').value); sshMsg('Copiada al portapapeles', true); });
+sshAct('#ssh-upload', async () => { sshMsg((await api('POST', `/api/profiles/${sshProfile.id}/ssh/upload`, {})).message, true); });
+sshAct('#ssh-test', async () => { const r = await api('POST', `/api/profiles/${sshProfile.id}/ssh/test`, {});
+  sshMsg(r.matches ? `Conexión correcta como ${r.login}` : `Conecta como "${r.login}", no coincide con el usuario del perfil`, r.matches); });
+$('#ssh-close').onclick = () => $('#dlg-ssh').close();
+
+$('#clone-form').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const out = $('#clone-result'), btn = $('#clone-go');
+  btn.disabled = true; out.className = 'small muted'; out.textContent = 'Clonando…';
+  try {
+    const r = await api('POST', '/api/clone', { url: $('#clone-url').value, dir: $('#clone-dir').value, profileId: $('#clone-profile').value });
+    out.className = 'small ok'; out.textContent = `Clonado en ${r.path}`;
+  } catch (e) { out.className = 'small error'; out.textContent = e.message; }
+  btn.disabled = false;
+};
 
 if (window.__native) $('#btn-quit').remove(); else $('#btn-quit').onclick = guard(async () => {
   if (!confirm('¿Detener el servidor? Tus perfiles seguirán funcionando en git.')) return;

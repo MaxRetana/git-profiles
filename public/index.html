@@ -28,6 +28,20 @@
       <button class="primary">Asignar</button>
     </form>
   </section>
+  <section>
+    <h2>Clonar repositorio</h2>
+    <p class="muted">Clona con el perfil elegido (llave SSH, token, nombre y correo quedan guardados en el repo).</p>
+    <form id="clone-form">
+      <input id="clone-url" placeholder="git@github.com:usuario/repo.git  o  https://github.com/usuario/repo.git" required>
+      <div class="row">
+        <input id="clone-dir" placeholder="Carpeta de destino" required style="flex:1;min-width:200px;width:auto">
+        <button type="button" id="clone-browse">Examinar…</button>
+        <select id="clone-profile" style="width:auto"></select>
+        <button class="primary" id="clone-go">Clonar</button>
+      </div>
+      <p id="clone-result" class="small"></p>
+    </form>
+  </section>
 </main>
 
 <dialog id="dlg-profile">
@@ -51,6 +65,20 @@
       <button class="primary">Guardar</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="dlg-ssh">
+  <h3 id="ssh-title">Llave SSH</h3>
+  <p class="muted small" id="ssh-info"></p>
+  <textarea id="ssh-pub" readonly rows="4" class="mono"></textarea>
+  <div class="row" style="margin-top:10px">
+    <button id="ssh-generate">Generar llave</button>
+    <button id="ssh-copy">Copiar pública</button>
+    <button id="ssh-upload">Subir a GitHub</button>
+    <button id="ssh-test">Probar conexión</button>
+  </div>
+  <p id="ssh-msg" class="small"></p>
+  <div class="row end"><button id="ssh-close">Cerrar</button></div>
 </dialog>
 
 <dialog id="dlg-browse">

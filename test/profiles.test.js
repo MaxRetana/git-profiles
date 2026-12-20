@@ -63,3 +63,27 @@ test('validaciones', () => {
   assert.throws(() => store.addProfile(s, { name: 'x', gitName: 'a', gitEmail: 'mal' }), /correo/);
   assert.throws(() => store.addRule(s, '/no/existe', 'nada'), /Perfil/);
 });
+
+test('clone: argumentos con perfil y rechazo de URLs peligrosas', () => {
+  process.env.GITPROFILES_SSH_DIR = path.join(tmp, 'ssh');
+  const actions = require('../src/actions');
+  const p = { id: 'w', gitName: 'N', gitEmail: 'e@x.co', sshKey: '~/.ssh/k', hasToken: true };
+  const args = actions.cloneArgs(p, 'git@github.com:org/repo.git');
+  assert.ok(args.includes('user.email=e@x.co'));
+  assert.ok(args.some((a) => a.startsWith('core.sshCommand=ssh -i')));
+  assert.equal(args.filter((a) => a === 'credential.helper=').length, 1);
+  assert.equal(args.at(-2), '--');
+  for (const bad of ['--upload-pack=touch /tmp/x', 'ext::sh -c id', 'file:///etc', '-oProxyCommand=x']) {
+    assert.throws(() => actions.cloneArgs(p, bad), /URL no válida/);
+  }
+});
+
+test('generar llave SSH por perfil', async () => {
+  const actions = require('../src/actions');
+  const p = { id: 'demo', gitEmail: 'd@x.co', host: 'github.com' };
+  const file = await actions.generateKey(p);
+  assert.ok(fs.existsSync(file) && fs.existsSync(file + '.pub'));
+  p.sshKey = file;
+  assert.match(actions.readPublicKey(p), /^ssh-ed25519 /);
+  assert.equal(await actions.generateKey(p), file); // idempotente
+});

@@ -7,6 +7,7 @@ const { execFile } = require('child_process');
 const store = require('./store');
 const gitconfig = require('./gitconfig');
 const secrets = require('./secrets');
+const actions = require('./actions');
 const { expandHome } = require('./paths');
 
 const PUBLIC = path.resolve(__dirname, '..', 'public');
@@ -60,6 +61,22 @@ async function route(req, res, url, body, state) {
     const p = state.profiles.find((x) => x.id === r[1]);
     if (!p) throw new Error('Perfil no encontrado');
     return testToken(p);
+  }
+  if ((r = m('POST', /^\/api\/profiles\/([a-z0-9-]+)\/ssh\/(generate|upload|test)$/))) {
+    const p = state.profiles.find((x) => x.id === r[1]);
+    if (!p) throw new Error('Perfil no encontrado');
+    if (r[2] === 'generate') { p.sshKey = await actions.generateKey(p); finish(state, p); return { sshKey: p.sshKey, publicKey: actions.readPublicKey(p) }; }
+    return r[2] === 'upload' ? actions.uploadKey(p) : actions.testSsh(p);
+  }
+  if ((r = m('GET', /^\/api\/profiles\/([a-z0-9-]+)\/ssh$/))) {
+    const p = state.profiles.find((x) => x.id === r[1]);
+    if (!p) throw new Error('Perfil no encontrado');
+    return { sshKey: p.sshKey, publicKey: p.sshKey ? actions.readPublicKey(p) : null };
+  }
+  if (m('POST', /^\/api\/clone$/)) {
+    const p = state.profiles.find((x) => x.id === body.profileId);
+    if (!p) throw new Error('Perfil no encontrado');
+    return actions.clone(p, String(body.url || '').trim(), body.dir);
   }
   if (m('POST', /^\/api\/global$/)) { store.setGlobal(state, body.profileId ?? null); return finish(state, { ok: true }); }
   if (m('POST', /^\/api\/rules$/)) return finish(state, store.addRule(state, body.path, body.profileId));

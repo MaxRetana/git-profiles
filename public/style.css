@@ -33,3 +33,6 @@ label { display:block; font-size:13px; color:var(--muted); margin-bottom:10px; }
 #browse-list li { padding:6px 12px; cursor:pointer; } #browse-list li:hover { background:var(--bg); }
 #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:var(--text); color:var(--bg); padding:8px 16px; border-radius:8px; opacity:0; transition:opacity .2s; pointer-events:none; }
 #toast.show { opacity:1; }
+textarea { width:100%; background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:8px; color:var(--text); resize:none; }
+#clone-form { display:grid; gap:8px; } .ok { color:var(--ok); }
+.badge.ok { background:var(--ok); color:#fff; }
