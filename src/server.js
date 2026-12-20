@@ -62,11 +62,17 @@ async function route(req, res, url, body, state) {
     if (!p) throw new Error('Perfil no encontrado');
     return testToken(p);
   }
-  if ((r = m('POST', /^\/api\/profiles\/([a-z0-9-]+)\/ssh\/(generate|upload|test)$/))) {
+  if ((r = m('POST', /^\/api\/profiles\/([a-z0-9-]+)\/ssh\/(generate|upload|test|open)$/))) {
     const p = state.profiles.find((x) => x.id === r[1]);
     if (!p) throw new Error('Perfil no encontrado');
     if (r[2] === 'generate') { p.sshKey = await actions.generateKey(p); finish(state, p); return { sshKey: p.sshKey, publicKey: actions.readPublicKey(p) }; }
+    if (r[2] === 'open') return actions.openKeyPage(p);
     return r[2] === 'upload' ? actions.uploadKey(p) : actions.testSsh(p);
+  }
+  if ((r = m('GET', /^\/api\/profiles\/([a-z0-9-]+)\/ssh-status$/))) {
+    const p = state.profiles.find((x) => x.id === r[1]);
+    if (!p) throw new Error('Perfil no encontrado');
+    return actions.sshStatus(p);
   }
   if ((r = m('GET', /^\/api\/profiles\/([a-z0-9-]+)\/ssh$/))) {
     const p = state.profiles.find((x) => x.id === r[1]);

@@ -36,3 +36,5 @@ label { display:block; font-size:13px; color:var(--muted); margin-bottom:10px; }
 textarea { width:100%; background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:8px; color:var(--text); resize:none; }
 #clone-form { display:grid; gap:8px; } .ok { color:var(--ok); }
 .badge.ok { background:var(--ok); color:#fff; }
+.badge.off { background:transparent; color:var(--muted); border:1px solid var(--line); }
+.badge.bad { background:var(--err); color:#fff; }

@@ -21,7 +21,27 @@ async function refresh() {
   state = await api('GET', '/api/state');
   const eff = state.effectiveGlobal;
   $('#effective').textContent = eff.email ? `Identidad global actual: ${eff.name || '?'} <${eff.email}>` : 'Sin identidad global configurada';
-  renderProfiles(); renderRules();
+  renderProfiles(); renderRules(); checkSsh();
+}
+
+const sshCache = {};
+function sshBadge(p) {
+  const b = el('span', { className: 'badge off', textContent: 'SSH…', title: 'Comprobando SSH' });
+  b.dataset.ssh = p.id;
+  paintSsh(b, sshCache[p.id]);
+  return b;
+}
+function paintSsh(b, st) {
+  if (!st) return;
+  if (st.connected && st.matches) { b.className = 'badge ok'; b.textContent = 'SSH ✓'; b.title = `SSH conectado como ${st.login}` + (st.own ? '' : ' (llave por defecto)'); }
+  else if (st.connected) { b.className = 'badge bad'; b.textContent = 'SSH ✗'; b.title = `SSH entra como "${st.login}", no coincide con el usuario del perfil. Genera una llave para este perfil.`; }
+  else { b.className = st.own ? 'badge bad' : 'badge off'; b.textContent = st.own ? 'SSH ✗' : 'Sin SSH'; b.title = st.own ? 'GitHub no reconoce la llave del perfil: súbela a su cuenta' : 'Este perfil no tiene llave SSH. Usa el botón "Llave SSH".'; }
+}
+async function checkSsh() {
+  await Promise.all(state.profiles.map(async (p) => {
+    try { sshCache[p.id] = await api('GET', `/api/profiles/${p.id}/ssh-status`); } catch { return; }
+    document.querySelectorAll(`[data-ssh="${p.id}"]`).forEach((b) => paintSsh(b, sshCache[p.id]));
+  }));
 }
 
 function renderProfiles() {
@@ -42,7 +62,7 @@ function renderProfiles() {
         await api('DELETE', `/api/profiles/${p.id}`); refresh(); }) }));
     box.append(el('div', { className: 'card' + (isGlobal ? ' global' : '') },
       el('h4', {}, p.name, isGlobal ? el('span', { className: 'badge', textContent: 'global' }) : '',
-        p.sshKey ? el('span', { className: 'badge ok', textContent: 'SSH', title: `Llave SSH configurada: ${p.sshKey}` }) : ''),
+        sshBadge(p)),
       el('div', { className: 'muted small', textContent: `${p.gitName} <${p.gitEmail}>` }),
       el('div', { className: 'muted small', textContent: [p.username && `@${p.username}`, p.host, p.hasToken && 'token ✓'].filter(Boolean).join(' · ') }),
       actions));
@@ -111,13 +131,18 @@ async function openSsh(p) {
 function showSsh(d) {
   $('#ssh-info').textContent = d.sshKey ? `Archivo: ${d.sshKey}` : 'Este perfil aún no tiene llave SSH. Genera una y súbela a su cuenta de GitHub.';
   $('#ssh-pub').value = d.publicKey || '';
-  for (const id of ['#ssh-copy', '#ssh-upload', '#ssh-test']) $(id).disabled = !d.sshKey;
+  for (const id of ['#ssh-copy', '#ssh-upload', '#ssh-open', '#ssh-test']) $(id).disabled = !d.sshKey;
   $('#ssh-generate').textContent = d.sshKey ? 'Regenerar (reutiliza la existente)' : 'Generar llave';
 }
 const sshAct = (name, fn) => { $(name).onclick = async () => { try { await fn(); } catch (e) { sshMsg(e.message, false); } }; };
 sshAct('#ssh-generate', async () => { showSsh(await api('POST', `/api/profiles/${sshProfile.id}/ssh/generate`, {})); sshMsg('Llave lista. Ahora súbela a GitHub.', true); refresh(); });
 sshAct('#ssh-copy', async () => { await navigator.clipboard.writeText($('#ssh-pub').value); sshMsg('Copiada al portapapeles', true); });
 sshAct('#ssh-upload', async () => { sshMsg((await api('POST', `/api/profiles/${sshProfile.id}/ssh/upload`, {})).message, true); });
+sshAct('#ssh-open', async () => {
+  await navigator.clipboard.writeText($('#ssh-pub').value);
+  await api('POST', `/api/profiles/${sshProfile.id}/ssh/open`, {});
+  sshMsg(`Llave copiada. En GitHub, entra con la cuenta ${sshProfile.username || 'del perfil'}, pega la llave en "Key" y guarda.`, true);
+});
 sshAct('#ssh-test', async () => { const r = await api('POST', `/api/profiles/${sshProfile.id}/ssh/test`, {});
   sshMsg(r.matches ? `Conexión correcta como ${r.login}` : `Conecta como "${r.login}", no coincide con el usuario del perfil`, r.matches); });
 $('#ssh-close').onclick = () => $('#dlg-ssh').close();

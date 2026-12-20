@@ -51,8 +51,8 @@ async function uploadKey(p) {
   if (r.id) return { ok: true, message: 'Llave subida a GitHub' };
   const detail = (r.errors || []).map((e) => e.message).join(' ');
   if (/already in use/i.test(detail)) return { ok: true, message: 'La llave ya estaba en una cuenta de GitHub' };
-  if (/scope|permission|Resource not accessible|Requires authentication/i.test(r.message || '')) {
-    throw new Error('El token necesita el permiso "admin:public_key" (o "Git SSH keys: write" en tokens finos)');
+  if (/^Not Found$|scope|permission|Resource not accessible|Requires authentication/i.test(r.message || '')) {
+    throw new Error('El token de este perfil no tiene permiso para subir llaves (solo tiene "repo"). Usa "Abrir en GitHub" para pegarla a mano, o crea un token con el permiso admin:public_key.');
   }
   throw new Error(r.message || 'GitHub rechazó la llave');
 }
@@ -90,4 +90,20 @@ async function clone(p, url, dir) {
   return { path: path.join(target, name) };
 }
 
-module.exports = { generateKey, readPublicKey, uploadKey, testSsh, cloneArgs, clone };
+// Estado real de SSH para la insignia: usa la llave del perfil o, si no tiene, la que git usaría por defecto.
+async function sshStatus(p) {
+  const args = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=6', '-o', 'StrictHostKeyChecking=accept-new'];
+  if (p.sshKey) args.push('-i', expandHome(p.sshKey), '-o', 'IdentitiesOnly=yes');
+  const r = await exec('ssh', [...args, '-T', `git@${p.host}`]);
+  const m = /Hi ([^!]+)!/.exec(r.stderr + r.stdout);
+  if (!m) return { connected: false, own: Boolean(p.sshKey) };
+  const matches = !p.username || m[1].toLowerCase() === p.username.toLowerCase();
+  return { connected: true, login: m[1], matches, own: Boolean(p.sshKey) };
+}
+
+function openKeyPage(p) {
+  execFile('open', [`https://${p.host}/settings/ssh/new`]);
+  return { ok: true };
+}
+
+module.exports = { openKeyPage, sshStatus, generateKey, readPublicKey, uploadKey, testSsh, cloneArgs, clone };
